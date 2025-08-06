@@ -1,0 +1,6 @@
+Flask==2.3.3
+requests
+beautifulsoup4
+selenium
+psycopg2-binary
+webdriver-manager

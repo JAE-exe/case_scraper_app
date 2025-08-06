@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Case Results</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css"
+    />
+  </head>
+  <body class="container mt-5">
+    <h2>Case Details</h2>
+    <ul class="list-group">
+      <li class="list-group-item">
+        <strong>Case Number:</strong> {{ data.case_number }}
+      </li>
+      <li class="list-group-item">
+        <strong>Petitioner:</strong> {{ data.petitioner }}
+      </li>
+      <li class="list-group-item">
+        <strong>Respondent:</strong> {{ data.respondent }}
+      </li>
+      <li class="list-group-item">
+        <strong>Hearing Date:</strong> {{ data.hearing_date }}
+      </li>
+      <li class="list-group-item">
+        <strong>Status:</strong> {{ data.status }}
+      </li>
+    </ul>
+
+    <h4 class="mt-4">Order Documents:</h4>
+    {% if data.orders and data.orders|length > 0 %}
+    <ul class="list-group">
+      {% for order in data.orders %}
+      <li class="list-group-item">
+        <strong>Date:</strong> {{ order.date }} <br />
+        <a href="{{ order.pdf_url }}" target="_blank">Download PDF</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p>No orders found for this case.</p>
+    {% endif %}
+
+    <a href="{{ url_for('main.index') }}" class="btn btn-secondary mt-4"
+      >Search Another</a
+    >
+  </body>
+</html>
