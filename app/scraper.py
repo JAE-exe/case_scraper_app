@@ -3,10 +3,9 @@ from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.chrome.options import Options
-from selenium.webdriver.support.ui import WebDriverWait
+from selenium.webdriver.support.ui import WebDriverWait, Select
 from selenium.webdriver.support import expected_conditions as EC
 from bs4 import BeautifulSoup
-from selenium.webdriver.support.ui import Select
 
 def get_driver():
     options = Options()
@@ -26,35 +25,50 @@ def scrape_case_data(case_type, case_number, year):
     try:
         # Select case type
         dropdown = wait.until(EC.presence_of_element_located((By.ID, "case_type")))
-        select = Select(dropdown)
-        select.select_by_visible_text(case_type)
+        Select(dropdown).select_by_visible_text(case_type)
 
-        # Fill in number & year
-        driver.find_element(By.NAME, "case_number").send_keys(case_number)
-        driver.find_element(By.NAME, "year").send_keys(year)
+        # Enter case number
+        driver.find_element(By.ID, "case_number").send_keys(case_number)
 
-        # Auto-fill CAPTCHA
-        captcha_text = wait.until(EC.presence_of_element_located((By.ID, "captcha-code"))).text.strip()
+        # Select year
+        Select(driver.find_element(By.ID, "year")).select_by_visible_text(str(year))
+
+        # Fetch CAPTCHA
+        captcha_text = wait.until(EC.presence_of_element_located((
+            By.XPATH, "//span[contains(@class,'captcha') or @id='captcha-number' or @id='captcha']"
+        ))).text.strip()
         print("Fetched CAPTCHA:", captcha_text)
-        captcha_input = driver.find_element(By.ID, "captchaInput")
+
+        # Enter CAPTCHA
+        captcha_input = driver.find_element(By.XPATH, "//input[contains(@placeholder,'Captcha') or @type='text' and contains(@class,'form-control')]")
         captcha_input.clear()
         captcha_input.send_keys(captcha_text)
 
         # Submit
-        driver.find_element(By.ID, "search").click()
+        driver.find_element(By.XPATH, "//button[contains(text(),'Submit')]").click()
         print("Form submitted")
 
-        # Wait for results on same page
-        wait.until(EC.presence_of_element_located((By.CSS_SELECTOR, "tbody tr")))
+        # Wait for results table (or no entries message)
+        wait.until(EC.presence_of_element_located((
+            By.XPATH, "//table//tbody"
+        )))
         soup = BeautifulSoup(driver.page_source, "html.parser")
 
-        # Extract row
-        table_row = soup.select_one("tbody tr")
-        if not table_row:
-            raise Exception("No results found.")
+        # Check if no data
+        no_data = soup.find("td", string=lambda s: s and "No data available" in s)
+        if no_data:
+            driver.quit()
+            return {"error": "No results found for this query."}
 
-        cols = table_row.find_all("td")
+        # Extract first row
+        row = soup.select_one("table tbody tr")
+        if not row:
+            driver.quit()
+            return {"error": "No results found."}
+
+        cols = row.find_all("td")
         case_details = cols[1].text.strip()
+
         petitioner_respondent_html = cols[2].decode_contents().split("<br>VS.")
         petitioner = BeautifulSoup(petitioner_respondent_html[0], "html.parser").text.strip()
         respondent = BeautifulSoup(petitioner_respondent_html[1], "html.parser").text.strip() if len(petitioner_respondent_html) > 1 else "NA"
@@ -67,28 +81,29 @@ def scrape_case_data(case_type, case_number, year):
             elif "Next Date" in line and line.split(":")[-1].strip() != "NA":
                 hearing_date = line.split(":")[-1].strip()
 
-        # Extract Orders link
-        order_link = cols[1].find_all("a")[-1].get("href")
+        order_link_tag = cols[1].find("a", string=lambda s: s and "Orders" in s)
+        order_link = order_link_tag["href"] if order_link_tag else None
 
     except Exception as e:
         driver.quit()
         raise Exception("Error scraping summary: " + str(e))
 
-    # Scrape orders
+    # Scrape orders if available
     orders = []
-    try:
-        driver.get(order_link)
-        time.sleep(2)
-        orders_soup = BeautifulSoup(driver.page_source, "html.parser")
-        rows = orders_soup.select("tbody tr")
-        for row in rows:
-            tds = row.find_all("td")
-            if len(tds) >= 3:
-                pdf_url = tds[1].find("a")["href"]
-                date = tds[2].text.strip()
-                orders.append({"date": date, "pdf_url": pdf_url})
-    except Exception as e:
-        print("Warning: Order scraping failed:", e)
+    if order_link:
+        try:
+            driver.get(order_link)
+            time.sleep(2)
+            orders_soup = BeautifulSoup(driver.page_source, "html.parser")
+            rows = orders_soup.select("tbody tr")
+            for row in rows:
+                tds = row.find_all("td")
+                if len(tds) >= 3:
+                    pdf_url = tds[1].find("a")["href"]
+                    date = tds[2].text.strip()
+                    orders.append({"date": date, "pdf_url": pdf_url})
+        except Exception as e:
+            print("Warning: Order scraping failed:", e)
 
     driver.quit()
 

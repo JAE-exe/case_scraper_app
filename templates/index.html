@@ -31,12 +31,12 @@
     </div>
 
     <div class="container mt-5">
-      <h2>Delhi High Court Case Search</h2>
+      <h2 class="mb-4">Delhi High Court Case Search</h2>
       <form method="POST" action="/" onsubmit="showPageLoader()">
         <div class="form-group">
           <label for="case_type">Case Type</label>
           <select class="form-control" name="case_type" id="case_type" required>
-            <option value="">Select</option>
+            <option value="" disabled selected>Select a case type</option>
             <option value="ADMIN.REPORT">ADMIN.REPORT</option>
             <option value="ARB.A.">ARB.A.</option>
             <option value="ARB. A. (COMM.)">ARB. A. (COMM.)</option>
@@ -193,6 +193,7 @@
             class="form-control"
             name="case_number"
             id="case_number"
+            placeholder="Enter case number"
             required
           />
         </div>
@@ -204,11 +205,15 @@
             class="form-control"
             name="year"
             id="year"
+            placeholder="e.g., 2024"
             required
           />
         </div>
 
-        <button type="submit" class="btn btn-primary">Search</button>
+        <div class="d-flex">
+          <button type="submit" class="btn btn-primary mr-2">Search</button>
+          <button type="reset" class="btn btn-secondary">Clear</button>
+        </div>
       </form>
     </div>
 
